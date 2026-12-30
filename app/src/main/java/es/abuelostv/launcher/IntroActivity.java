@@ -1,12 +1,12 @@
 package es.abuelostv.launcher;
 
-import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
@@ -159,8 +159,8 @@ public class IntroActivity extends Activity {
      * Las animaciones de la tele van a 0,5× (lo pusimos para que el sistema vaya ágil),
      * así que compensamos para que la intro dure lo que debe.
      */
-    private static long d(long ms) {
-        float scale = ValueAnimator.getDurationScale();
+    private long d(long ms) {
+        float scale = Settings.Global.getFloat(getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
         return scale > 0f ? (long) (ms / scale) : ms;
     }
 
