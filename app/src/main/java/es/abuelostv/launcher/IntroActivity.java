@@ -1,5 +1,6 @@
 package es.abuelostv.launcher;
 
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Typeface;
@@ -22,15 +23,21 @@ import android.widget.TextView;
 
 import java.util.Calendar;
 
-/** Intro «Abuelos TV» al encender (~2,6 s) y luego directo a la TDT. Cualquier tecla la salta. */
+/**
+ * Intro «Abuelos TV» al encender: la tele aparece, el corazón late dos veces, entra el nombre y el saludo.
+ * Cuando termina (unos 3,5 s) abre la TDT. Solo OK o Atrás la saltan, y no antes de 1 s.
+ */
 public class IntroActivity extends Activity {
 
-    private static final long HOLD_MS = 2600;
-    private static final long FADE_MS = 300;
+    private static final long START_DELAY_MS = 350;   // da tiempo a que el panel se encienda
+    private static final long END_MS = 3300;          // fin de la intro (sin contar el fundido)
+    private static final long FADE_MS = 350;
+    private static final long SKIP_AFTER_MS = 1000;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private View content;
-    private boolean leaving;
+    private View content, tv, heart, title, line, greeting;
+    private boolean started, leaving;
+    private long startedAt;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -42,63 +49,91 @@ public class IntroActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.addView(box, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        root.addView(box, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
         content = box;
 
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.banner);
-        box.addView(logo, new LinearLayout.LayoutParams(dp(320), dp(180)));
+        FrameLayout logo = new FrameLayout(this);
+        tv = image(R.drawable.intro_tv);
+        heart = image(R.drawable.intro_heart);
+        logo.addView(tv, new FrameLayout.LayoutParams(-1, -1));
+        logo.addView(heart, new FrameLayout.LayoutParams(-1, -1));
+        box.addView(logo, centered(dp(320), dp(180), 0));
 
-        TextView title = new TextView(this);
-        SpannableString s = new SpannableString("Abuelos TV");
-        s.setSpan(new ForegroundColorSpan(getColor(R.color.accent)), 8, 10, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        title.setText(s);
-        title.setTextColor(getColor(R.color.text));
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 84);
-        title.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        title.setIncludeFontPadding(false);
-        box.addView(title);
+        SpannableString name = new SpannableString("Abuelos TV");
+        name.setSpan(new ForegroundColorSpan(getColor(R.color.accent)), 8, 10, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        title = text(name, 84, true, R.color.text);
+        box.addView(title, centered(-1, -2, dp(6)));
 
-        View line = new View(this);
+        line = new View(this);
         line.setBackgroundColor(getColor(R.color.accent));
-        LinearLayout.LayoutParams lineLp = new LinearLayout.LayoutParams(dp(360), dp(6));
-        lineLp.topMargin = dp(18);
-        box.addView(line, lineLp);
+        box.addView(line, centered(dp(360), dp(6), dp(18)));
 
-        TextView greeting = new TextView(this);
-        greeting.setText(greeting());
-        greeting.setTextColor(getColor(R.color.text_dim));
-        greeting.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30);
-        LinearLayout.LayoutParams gLp = new LinearLayout.LayoutParams(-2, -2);
-        gLp.topMargin = dp(22);
-        box.addView(greeting, gLp);
+        greeting = text(greeting(), 34, false, R.color.text_dim);
+        box.addView(greeting, centered(-1, -2, dp(24)));
 
         setContentView(root);
 
-        logo.setAlpha(0f);
-        logo.setScaleX(0.6f);
-        logo.setScaleY(0.6f);
-        logo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(650)
-                .setInterpolator(new OvershootInterpolator(1.6f));
-
+        // Estado inicial: todo oculto hasta que empiece la animación.
+        tv.setAlpha(0f);
+        heart.setScaleX(0f);
+        heart.setScaleY(0f);
         title.setAlpha(0f);
-        title.setTranslationY(dp(40));
-        title.animate().alpha(1f).translationY(0f).setStartDelay(350).setDuration(600)
-                .setInterpolator(new DecelerateInterpolator());
-
         line.setScaleX(0f);
-        line.animate().scaleX(1f).setStartDelay(800).setDuration(500)
-                .setInterpolator(new DecelerateInterpolator());
-
         greeting.setAlpha(0f);
-        greeting.animate().alpha(1f).setStartDelay(1100).setDuration(500);
+    }
 
-        handler.postDelayed(this::leave, HOLD_MS);
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && !started) {
+            started = true;
+            handler.postDelayed(this::play, START_DELAY_MS);
+        }
+    }
+
+    private void play() {
+        startedAt = System.currentTimeMillis();
+        heart.setPivotX(heart.getWidth() / 2f);
+        heart.setPivotY(heart.getHeight() * 107f / 180f); // centro del corazón en el dibujo
+
+        tv.setScaleX(0.7f);
+        tv.setScaleY(0.7f);
+        tv.animate().alpha(1f).scaleX(1f).scaleY(1f)
+                .setDuration(d(600)).setInterpolator(new OvershootInterpolator(1.4f));
+
+        heart.animate().scaleX(1f).scaleY(1f)
+                .setStartDelay(d(450)).setDuration(d(350)).setInterpolator(new OvershootInterpolator(2f))
+                .withEndAction(() -> beat(2));
+
+        title.setTranslationY(dp(40));
+        title.animate().alpha(1f).translationY(0f)
+                .setStartDelay(d(700)).setDuration(d(600)).setInterpolator(new DecelerateInterpolator());
+
+        line.animate().scaleX(1f)
+                .setStartDelay(d(1000)).setDuration(d(500)).setInterpolator(new DecelerateInterpolator());
+
+        greeting.setTranslationY(dp(16));
+        greeting.animate().alpha(1f).translationY(0f)
+                .setStartDelay(d(1400)).setDuration(d(500)).setInterpolator(new DecelerateInterpolator());
+
+        handler.postDelayed(this::leave, END_MS);
+    }
+
+    /** Latido: crece y vuelve, las veces indicadas. */
+    private void beat(int times) {
+        if (times == 0 || leaving) return;
+        heart.animate().scaleX(1.18f).scaleY(1.18f).setStartDelay(d(150)).setDuration(d(160))
+                .setInterpolator(new DecelerateInterpolator())
+                .withEndAction(() -> heart.animate().scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(d(220))
+                        .withEndAction(() -> beat(times - 1)));
     }
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
-        leave();
+        boolean skipKey = keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
+                || keyCode == KeyEvent.KEYCODE_BACK;
+        if (skipKey && started && System.currentTimeMillis() - startedAt > SKIP_AFTER_MS) leave();
+        // Las demás teclas (la de encendido incluida) no cortan la intro.
         return true;
     }
 
@@ -112,13 +147,45 @@ public class IntroActivity extends Activity {
         if (leaving) return;
         leaving = true;
         handler.removeCallbacksAndMessages(null);
-        content.animate().cancel();
-        content.animate().alpha(0f).setStartDelay(0).setDuration(FADE_MS).withEndAction(() -> {
+        content.animate().alpha(0f).setStartDelay(0).setDuration(d(FADE_MS)).withEndAction(() -> {
             Intent tdt = Apps.tdt(this);
             startActivity(tdt != null ? tdt : new Intent(this, MainActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             finish();
         });
+    }
+
+    /**
+     * Las animaciones de la tele van a 0,5× (lo pusimos para que el sistema vaya ágil),
+     * así que compensamos para que la intro dure lo que debe.
+     */
+    private static long d(long ms) {
+        float scale = ValueAnimator.getDurationScale();
+        return scale > 0f ? (long) (ms / scale) : ms;
+    }
+
+    private ImageView image(int res) {
+        ImageView v = new ImageView(this);
+        v.setImageResource(res);
+        return v;
+    }
+
+    private TextView text(CharSequence value, int sp, boolean bold, int color) {
+        TextView t = new TextView(this);
+        t.setText(value);
+        t.setGravity(Gravity.CENTER);
+        t.setTextColor(getColor(color));
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setTypeface(Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL));
+        t.setIncludeFontPadding(false);
+        return t;
+    }
+
+    private static LinearLayout.LayoutParams centered(int w, int h, int top) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, h);
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        lp.topMargin = top;
+        return lp;
     }
 
     private static String greeting() {
