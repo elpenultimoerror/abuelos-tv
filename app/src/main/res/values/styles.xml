@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_top">#1C1F26</color>
+    <color name="bg_bottom">#0E1014</color>
+    <color name="tile">#262A33</color>
+    <color name="tile_focus">#343A46</color>
+    <color name="accent">#FFB547</color>
+    <color name="text">#F5F1EA</color>
+    <color name="text_dim">#A8A397</color>
+
+    <style name="Theme.AbuelosTV" parent="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@drawable/bg</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowDisablePreview">false</item>
+    </style>
+
+    <style name="Theme.AbuelosTV.Intro">
+        <item name="android:windowBackground">@color/bg_bottom</item>
+    </style>
+</resources>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Banner/icono de la app: televisor con corazón sobre fondo oscuro (320x180) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path android:fillColor="@color/bg_top" android:pathData="M0,0 L320,0 L320,180 L0,180 Z" />
+    <path
+        android:strokeColor="@color/accent"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:pathData="M138,26 L160,46 L182,26" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="@color/text"
+        android:strokeWidth="8"
+        android:pathData="M100,52 L220,52 Q234,52 234,66 L234,140 Q234,154 220,154 L100,154 Q86,154 86,140 L86,66 Q86,52 100,52 Z" />
+    <path
+        android:fillColor="@color/accent"
+        android:pathData="M160,136 C142,122 128,111 128,96 C128,86 136,79 145,79 C151,79 157,82 160,88 C163,82 169,79 175,79 C184,79 192,86 192,96 C192,111 178,122 160,136 Z" />
+</vector>
