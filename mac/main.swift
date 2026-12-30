@@ -32,13 +32,15 @@ enum TV {
 
 struct ADB {
     let exe: URL
-    let serial: String
+    var serial: String? = nil
+
+    func on(_ serial: String) -> ADB { ADB(exe: exe, serial: serial) }
 
     @discardableResult
-    func run(_ args: [String], global: Bool = false) -> (ok: Bool, out: String) {
+    func run(_ args: [String]) -> (ok: Bool, out: String) {
         let p = Process()
         p.executableURL = exe
-        p.arguments = global ? args : ["-s", serial] + args
+        p.arguments = (serial.map { ["-s", $0] } ?? []) + args
         let pipe = Pipe()
         p.standardOutput = pipe
         p.standardError = pipe
@@ -60,6 +62,8 @@ struct LogLine: Identifiable { let id = UUID(); let text: String; let kind: Line
 
 final class Configurator: ObservableObject {
     @Published var ip: String = UserDefaults.standard.string(forKey: "ip") ?? ""
+    @Published var pairPort = ""
+    @Published var pairCode = ""
     @Published var busy = false
     @Published var lines: [LogLine] = [
         LogLine(text: "Escribe la dirección IP de la tele y pulsa Instalar.", kind: .info)
@@ -71,16 +75,45 @@ final class Configurator: ObservableObject {
     func install() { start { adb in self.doInstall(adb) } }
     func undo() { start { adb in self.doUndo(adb) } }
 
+    /// Depuración inalámbrica (Android 11+): emparejar una vez con el código que muestra la tele.
+    func pair() {
+        let address = host()
+        let port = pairPort.trimmingCharacters(in: .whitespaces)
+        let code = pairCode.trimmingCharacters(in: .whitespaces)
+        guard !address.isEmpty else { return log("Falta la dirección IP de la tele.", .warn) }
+        guard !port.isEmpty, !code.isEmpty else {
+            return log("Escribe el puerto y el código que salen en la tele al pulsar «Emparejar».", .warn)
+        }
+        guard let exe = adbURL else { return log("No encuentro adb dentro de la app.", .error) }
+        UserDefaults.standard.set(address, forKey: "ip")
+        busy = true
+        lines.removeAll()
+        DispatchQueue.global(qos: .userInitiated).async {
+            self.log("Emparejando con la tele…")
+            let r = ADB(exe: exe).run(["pair", "\(address):\(port)", code])
+            if r.out.contains("Successfully paired") {
+                self.log("Emparejado. Ahora pulsa «Instalar Abuelos TV».", .ok)
+                DispatchQueue.main.async { self.pairPort = ""; self.pairCode = "" }
+            } else {
+                self.log("No se pudo emparejar: \(r.out)", .error)
+            }
+            DispatchQueue.main.async { self.busy = false }
+        }
+    }
+
+    private func host() -> String {
+        ip.trimmingCharacters(in: .whitespaces)
+    }
+
     private func start(_ job: @escaping (ADB) -> Void) {
-        let address = ip.trimmingCharacters(in: .whitespaces)
+        let address = host()
         guard !address.isEmpty else { return log("Falta la dirección IP de la tele.", .warn) }
         guard let exe = adbURL else { return log("No encuentro adb dentro de la app.", .error) }
         UserDefaults.standard.set(address, forKey: "ip")
         busy = true
         lines.removeAll()
-        let adb = ADB(exe: exe, serial: address.contains(":") ? address : "\(address):\(TV.port)")
         DispatchQueue.global(qos: .userInitiated).async {
-            if self.connect(adb) { job(adb) }
+            if let adb = self.connect(ADB(exe: exe), address) { job(adb) }
             DispatchQueue.main.async { self.busy = false }
         }
     }
@@ -89,17 +122,38 @@ final class Configurator: ObservableObject {
         DispatchQueue.main.async { self.lines.append(LogLine(text: text, kind: kind)) }
     }
 
-    private func connect(_ adb: ADB) -> Bool {
-        log("Conectando con la tele (\(adb.serial))…")
-        let c = adb.run(["connect", adb.serial], global: true)
-        if !c.out.contains("connected") {
-            log("No responde. ¿Está encendida, en la misma wifi y con la depuración activada?", .error)
-            return false
+    /// Prueba, por orden: la dirección que anuncia la depuración inalámbrica (mDNS) y el puerto clásico 5555.
+    private func connect(_ tool: ADB, _ address: String) -> ADB? {
+        log("Buscando la tele en la red…")
+        var candidates: [String] = []
+        if address.contains(":") {
+            candidates = [address]
+        } else {
+            for _ in 0..<3 where candidates.isEmpty {
+                candidates = tool.run(["mdns", "services"]).out
+                    .split(whereSeparator: { $0 == " " || $0 == "\t" || $0 == "\n" })
+                    .map(String.init)
+                    .filter { $0.hasPrefix("\(address):") }
+                if candidates.isEmpty { Thread.sleep(forTimeInterval: 1) }
+            }
+            candidates.append("\(address):\(TV.port)")
         }
+
+        var lastError = ""
+        for serial in candidates {
+            let c = tool.run(["connect", serial])
+            if c.out.contains("connected to") { return authorize(tool.on(serial)) }
+            lastError = c.out
+        }
+        log("No responde: \(lastError)", .error)
+        log("Si la tele tiene «Depuración inalámbrica», empareja primero con el código.", .warn)
+        return nil
+    }
+
+    private func authorize(_ adb: ADB) -> ADB? {
         var warned = false
         for _ in 0..<60 {
-            let state = adb.run(["get-state"]).out
-            if state == "device" { log("Conectado.", .ok); return true }
+            if adb.run(["get-state"]).out == "device" { log("Conectado.", .ok); return adb }
             if !warned {
                 log("Acepta «Permitir depuración» en la tele (marca «Permitir siempre»).", .warn)
                 warned = true
@@ -107,7 +161,7 @@ final class Configurator: ObservableObject {
             Thread.sleep(forTimeInterval: 1)
         }
         log("La tele no ha dado permiso a tiempo. Vuelve a intentarlo.", .error)
-        return false
+        return nil
     }
 
     private func doInstall(_ adb: ADB) {
@@ -214,14 +268,21 @@ struct ContentView: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("DIRECCIÓN DE LA TELE").font(.system(size: 11, weight: .semibold)).foregroundColor(.dim)
-                TextField("192.168.1.50", text: $model.ip)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 18, weight: .medium, design: .monospaced))
-                    .foregroundColor(.ink)
-                    .padding(.horizontal, 14).frame(height: 44)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(Color.card))
-                    .disabled(model.busy)
+                field("192.168.1.50", $model.ip)
                 Text("En la tele: Ajustes › Red e Internet › pulsa en tu wifi.")
+                    .font(.system(size: 11)).foregroundColor(.dim)
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("EMPAREJAR (SOLO LA PRIMERA VEZ)").font(.system(size: 11, weight: .semibold)).foregroundColor(.dim)
+                HStack(spacing: 12) {
+                    field("Puerto", $model.pairPort).frame(width: 130)
+                    field("Código", $model.pairCode).frame(width: 150)
+                    BigButton(title: "Emparejar", symbol: "link", primary: false) { model.pair() }
+                        .disabled(model.busy)
+                        .opacity(model.busy ? 0.5 : 1)
+                }
+                Text("En la tele: Depuración inalámbrica › Emparejar dispositivo con código.")
                     .font(.system(size: 11)).foregroundColor(.dim)
             }
 
@@ -253,9 +314,19 @@ struct ContentView: View {
             .background(RoundedRectangle(cornerRadius: 12).fill(Color.black.opacity(0.25)))
         }
         .padding(26)
-        .frame(width: 560, height: 520)
+        .frame(width: 560, height: 620)
         .background(LinearGradient(colors: [.bgTop, .bgBottom], startPoint: .top, endPoint: .bottom))
         .preferredColorScheme(.dark)
+    }
+
+    private func field(_ placeholder: String, _ text: Binding<String>) -> some View {
+        TextField(placeholder, text: text)
+            .textFieldStyle(.plain)
+            .font(.system(size: 18, weight: .medium, design: .monospaced))
+            .foregroundColor(.ink)
+            .padding(.horizontal, 14).frame(height: 44)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Color.card))
+            .disabled(model.busy)
     }
 
     private func color(_ k: LineKind) -> Color {
