@@ -66,16 +66,17 @@ final class Apps {
             if (i != null) return i;
         }
 
-        // 1) La entrada del sintonizador del propio televisor, vía el framework de TV de Android.
+        // 1) La app que gestiona los canales del sintonizador. Se abre la app (no una entrada concreta):
+        //    así conserva la última fuente que se usó (antena, satélite…) en vez de forzar la primera.
         TvInputManager tim = (TvInputManager) c.getSystemService(Context.TV_INPUT_SERVICE);
         if (tim != null) {
             for (TvInputInfo input : tim.getTvInputList()) {
                 if (input.getType() != TvInputInfo.TYPE_TUNER) continue;
-                Intent i = viewIfResolvable(pm, TvContract.buildChannelsUriForInput(input.getId()));
+                Intent i = appFor(c, TvContract.buildChannelsUriForInput(input.getId()));
                 if (i != null) return i;
             }
         }
-        Intent generic = viewIfResolvable(pm, TvContract.Channels.CONTENT_URI);
+        Intent generic = appFor(c, TvContract.Channels.CONTENT_URI);
         if (generic != null) return generic;
 
         // 2) Por el nombre de la app.
@@ -89,12 +90,12 @@ final class Apps {
         return weak != null ? launch(c, weak.activityInfo.packageName) : null;
     }
 
-    private static Intent viewIfResolvable(PackageManager pm, Uri uri) {
-        Intent i = new Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        ResolveInfo ri = pm.resolveActivity(i, 0);
+    /** Intent de inicio de la app que abre ese contenido de TV, o null. */
+    private static Intent appFor(Context c, Uri uri) {
+        ResolveInfo ri = c.getPackageManager().resolveActivity(new Intent(Intent.ACTION_VIEW, uri), 0);
         // "android" es el selector de apps: si hay que elegir, no nos vale.
         if (ri == null || ri.activityInfo == null || "android".equals(ri.activityInfo.packageName)) return null;
-        return i;
+        return launch(c, ri.activityInfo.packageName);
     }
 
     /** Paquete de la primera app de TV cuyo nombre contiene el texto (sin distinguir mayúsculas), o null. */
