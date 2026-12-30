@@ -168,7 +168,8 @@ public class MainActivity extends Activity {
 
         LinearLayout timeRow = new LinearLayout(this);
         timeRow.setGravity(Gravity.CENTER_VERTICAL);
-        clockBox.addView(timeRow);
+        // wrap_content explícito: con el valor por defecto (match_parent) la fila se estira y la hora se va a la izquierda.
+        clockBox.addView(timeRow, new LinearLayout.LayoutParams(-2, -2));
 
         netIcon = new ImageView(this);
         LinearLayout.LayoutParams netLp = new LinearLayout.LayoutParams(dp(36), dp(36));
