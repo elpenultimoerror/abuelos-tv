@@ -13,5 +13,6 @@
     <string name="menu_pick_tdt">Elegir la app de televisión</string>
     <string name="net_no_internet">Sin internet</string>
     <string name="net_offline">Sin conexión</string>
+    <string name="home_key_description">Hace que el botón Inicio del mando abra Abuelos TV.</string>
     <string name="not_installed">Esta aplicación no está instalada.</string>
 </resources>

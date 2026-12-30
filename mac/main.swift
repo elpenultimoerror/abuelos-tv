@@ -8,11 +8,13 @@ enum TV {
     static let port = "5555"
     /// Lista de lo desactivado, guardada en la propia tele para que «Deshacer» sepa qué reactivar.
     static let record = "/data/local/tmp/abuelostv-desactivadas.txt"
+    /// Servicio de accesibilidad que lleva el botón Inicio a Abuelos TV.
+    static let homeService = "es.abuelostv.launcher/es.abuelostv.launcher.HomeKeyService"
+    /// Versiones anteriores desactivaban la pantalla de Google; ahora se deja activa (panel, guía, voz).
+    static let keepEnabled = ["com.google.android.apps.tv.launcherx", "com.google.android.tungsten.setupwraith"]
 
     /// Lo que les sobra. Solo se desactiva (no se borra) y solo si está instalado y activo.
     static let unneeded = [
-        "com.google.android.apps.tv.launcherx",      // pantalla de inicio de Google TV
-        "com.google.android.tungsten.setupwraith",   // necesario para que Inicio no vuelva a Google TV
         "com.google.android.apps.tv.dreamx",         // salvapantallas con fotos (descarga de red)
         "com.google.android.tvrecommendations",
         "com.google.android.videos",                 // app «Google TV» de películas
@@ -177,6 +179,12 @@ final class Configurator: ObservableObject {
 
         adb.shell("appops set \(TV.launcher) SYSTEM_ALERT_WINDOW allow")
 
+        let previous = adb.shell("cat \(TV.record) 2>/dev/null").out
+            .split(separator: "\n").map(String.init).filter { !$0.isEmpty }
+        let restored = previous.filter { TV.keepEnabled.contains($0) }
+        for pkg in restored { adb.shell("pm enable \(pkg)") }
+        if !restored.isEmpty { log("Pantalla de Google reactivada (panel del engranaje, guía y voz).", .ok) }
+
         let enabled = Set(adb.shell("pm list packages -e").out
             .split(separator: "\n").map { $0.replacingOccurrences(of: "package:", with: "")
                 .trimmingCharacters(in: .whitespaces) })
@@ -184,8 +192,7 @@ final class Configurator: ObservableObject {
         for pkg in TV.unneeded where enabled.contains(pkg) {
             if adb.shell("pm disable-user --user 0 \(pkg)").out.contains("disabled") { disabled.append(pkg) }
         }
-        let previous = adb.shell("cat \(TV.record) 2>/dev/null").out.split(separator: "\n").map(String.init)
-        let all = Array(Set(previous + disabled)).sorted()
+        let all = Array(Set(previous + disabled).subtracting(restored)).sorted()
         adb.shell("printf '%s\\n' \(all.joined(separator: " ")) > \(TV.record)")
         log(disabled.isEmpty ? "No había nada más que desactivar." : "Desactivadas \(disabled.count) apps que no usan.", .ok)
 
@@ -194,17 +201,37 @@ final class Configurator: ObservableObject {
         }
         log("Animaciones más rápidas.", .ok)
 
+        // Botón Inicio → Abuelos TV, respetando otros servicios de accesibilidad que hubiera.
+        let services = accessibilityServices(adb)
+        if !services.contains(TV.homeService) { setAccessibilityServices(adb, services + [TV.homeService]) }
+        adb.shell("settings put secure accessibility_enabled 1")
+        log("Botón Inicio del mando → Abuelos TV.", .ok)
+
         adb.shell("cmd package set-home-activity \(TV.launcher)/.MainActivity")
-        adb.shell("input keyevent KEYCODE_HOME")
+        adb.shell("am start -n \(TV.launcher)/.MainActivity")
         log("Listo. Pulsa Inicio en el mando para comprobarlo.", .ok)
+    }
+
+    private func accessibilityServices(_ adb: ADB) -> [String] {
+        let raw = adb.shell("settings get secure enabled_accessibility_services").out
+        return raw == "null" ? [] : raw.split(separator: ":").map(String.init).filter { !$0.isEmpty }
+    }
+
+    private func setAccessibilityServices(_ adb: ADB, _ list: [String]) {
+        if list.isEmpty {
+            adb.shell("settings delete secure enabled_accessibility_services")
+        } else {
+            adb.shell("settings put secure enabled_accessibility_services \(list.joined(separator: ":"))")
+        }
     }
 
     private func doUndo(_ adb: ADB) {
         let recorded = adb.shell("cat \(TV.record) 2>/dev/null").out
             .split(separator: "\n").map(String.init).filter { !$0.isEmpty }
-        let toEnable = recorded.isEmpty ? TV.unneeded : recorded
+        let toEnable = recorded.isEmpty ? TV.unneeded + TV.keepEnabled : recorded
         for pkg in toEnable { adb.shell("pm enable \(pkg)") }
         adb.shell("rm -f \(TV.record)")
+        setAccessibilityServices(adb, accessibilityServices(adb).filter { $0 != TV.homeService })
         log("Apps reactivadas.", .ok)
 
         for key in ["window_animation_scale", "transition_animation_scale", "animator_duration_scale"] {

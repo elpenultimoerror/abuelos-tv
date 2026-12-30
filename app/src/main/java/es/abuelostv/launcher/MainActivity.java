@@ -102,15 +102,10 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
-        if (keyCode == KeyEvent.KEYCODE_SETTINGS) {
-            openSettings();
-            return true;
-        }
         // Es la pantalla de inicio: «Atrás» no tiene adónde ir.
         return keyCode == KeyEvent.KEYCODE_BACK || super.onKeyDown(keyCode, event);
     }
 
-    /** Sin el launcher de Google, el botón de ajustes del mando no hace nada: lo abrimos nosotros. */
     private void openSettings() {
         open(Settings.ACTION_SETTINGS);
     }
