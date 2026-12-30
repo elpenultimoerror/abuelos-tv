@@ -4,6 +4,7 @@
     <string name="tile_tdt">Televisión</string>
     <string name="tile_netflix">Netflix</string>
     <string name="tile_youtube">YouTube</string>
+    <string name="tile_zapi">Zapi</string>
     <string name="pick_tdt">¿Qué aplicación es la televisión?</string>
     <string name="no_tdt">No encuentro la televisión. Mantén pulsado OK sobre «Televisión» para elegirla.</string>
     <string name="settings">Ajustes</string>

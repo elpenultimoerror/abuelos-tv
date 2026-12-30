@@ -12,6 +12,7 @@ import android.net.Uri;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /** Saber qué abrir: Netflix, YouTube y, sobre todo, la app de TDT del televisor. */
@@ -81,6 +82,7 @@ final class Apps {
         ResolveInfo weak = null;
         for (ResolveInfo ri : tvApps(c)) {
             String label = String.valueOf(ri.loadLabel(pm));
+            if (label.toLowerCase(Locale.ROOT).contains("zapi")) continue; // tiene su propia baldosa
             if (STRONG.matcher(label).find()) return launch(c, ri.activityInfo.packageName);
             if (weak == null && WEAK.matcher(label).find()) weak = ri;
         }
@@ -93,6 +95,18 @@ final class Apps {
         // "android" es el selector de apps: si hay que elegir, no nos vale.
         if (ri == null || ri.activityInfo == null || "android".equals(ri.activityInfo.packageName)) return null;
         return i;
+    }
+
+    /** Paquete de la primera app de TV cuyo nombre contiene el texto (sin distinguir mayúsculas), o null. */
+    static String findByLabel(Context c, String text) {
+        PackageManager pm = c.getPackageManager();
+        String needle = text.toLowerCase(Locale.ROOT);
+        Intent q = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
+        for (ResolveInfo ri : pm.queryIntentActivities(q, 0)) {
+            String label = String.valueOf(ri.loadLabel(pm)).toLowerCase(Locale.ROOT);
+            if (label.contains(needle)) return ri.activityInfo.packageName;
+        }
+        return null;
     }
 
     /** Apps de TV instaladas (para el selector de TDT), sin nosotros ni las que seguro no son TDT. */

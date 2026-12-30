@@ -32,6 +32,7 @@ import java.util.List;
 public class MainActivity extends Activity {
 
     private View tdtTile;
+    private boolean compact;
     private ImageView netIcon;
     private TextView netText;
     private ConnectivityManager connectivity;
@@ -198,6 +199,12 @@ public class MainActivity extends Activity {
         tiles.setGravity(Gravity.CENTER);
         root.addView(tiles, new LinearLayout.LayoutParams(-1, 0, 1));
 
+        // Zapi va junto a la TDT (las dos son «tele»); si hay 4 baldosas se hacen más estrechas para que quepan.
+        String zapi = Apps.findByLabel(this, "zapi");
+        compact = 1 + (zapi != null ? 1 : 0)
+                + (Apps.banner(this, Apps.NETFLIX) != null ? 1 : 0)
+                + (Apps.banner(this, Apps.YOUTUBE) != null ? 1 : 0) > 3;
+
         tdtTile = tile(getDrawable(R.drawable.ic_tdt), getString(R.string.tile_tdt));
         tdtTile.setOnClickListener(v -> openTdt());
         tdtTile.setOnLongClickListener(v -> {
@@ -206,15 +213,16 @@ public class MainActivity extends Activity {
         });
         tiles.addView(tdtTile, tileParams());
 
-        addAppTile(tiles, Apps.NETFLIX, R.string.tile_netflix);
-        addAppTile(tiles, Apps.YOUTUBE, R.string.tile_youtube);
+        if (zapi != null) addAppTile(tiles, zapi, getString(R.string.tile_zapi));
+        addAppTile(tiles, Apps.NETFLIX, getString(R.string.tile_netflix));
+        addAppTile(tiles, Apps.YOUTUBE, getString(R.string.tile_youtube));
         return root;
     }
 
-    private void addAppTile(LinearLayout tiles, String pkg, int label) {
+    private void addAppTile(LinearLayout tiles, String pkg, String label) {
         Drawable banner = Apps.banner(this, pkg);
         if (banner == null) return; // no instalada: no se muestra
-        View t = tile(banner, getString(label));
+        View t = tile(banner, label);
         t.setOnClickListener(v -> {
             Intent i = Apps.launch(this, pkg);
             if (i != null) startActivity(i);
@@ -235,19 +243,24 @@ public class MainActivity extends Activity {
         ImageView img = new ImageView(this);
         img.setImageDrawable(image);
         img.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        t.addView(img, new LinearLayout.LayoutParams(dp(208), dp(117)));
+        t.addView(img, compact ? new LinearLayout.LayoutParams(dp(160), dp(90))
+                : new LinearLayout.LayoutParams(dp(208), dp(117)));
 
-        TextView name = text(label, 32, true);
+        TextView name = text(label, compact ? 26 : 32, true);
         name.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.topMargin = dp(14);
+        lp.topMargin = dp(compact ? 12 : 14);
         t.addView(name, lp);
         return t;
     }
 
+    /** Medidas pensadas para los 848 dp útiles de una tele 1080p (960 dp menos márgenes). */
     private LinearLayout.LayoutParams tileParams() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(260), dp(220));
-        lp.setMargins(dp(16), 0, dp(16), 0);
+        LinearLayout.LayoutParams lp = compact
+                ? new LinearLayout.LayoutParams(dp(188), dp(200))
+                : new LinearLayout.LayoutParams(dp(248), dp(220));
+        int m = dp(compact ? 10 : 14);
+        lp.setMargins(m, 0, m, 0);
         return lp;
     }
 
