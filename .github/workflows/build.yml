@@ -48,6 +48,8 @@ jobs:
           swiftc -O -parse-as-library -target x86_64-apple-macos13 mac/main.swift -o x86_64
           lipo -create arm64 x86_64 -output "$APP/Contents/MacOS/AbuelosTV"
           cp mac/Info.plist "$APP/Contents/"
+          # Número de compilación único: si dos versiones comparten número, macOS puede abrir la copia vieja.
+          plutil -replace CFBundleVersion -string "$GITHUB_RUN_NUMBER" "$APP/Contents/Info.plist"
 
           mkdir AppIcon.iconset
           for s in 16 32 128 256 512; do
