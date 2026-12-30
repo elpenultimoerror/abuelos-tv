@@ -49,6 +49,7 @@ struct ADB {
             .trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
+    @discardableResult
     func shell(_ cmd: String) -> (ok: Bool, out: String) { run(["shell", cmd]) }
 }
 

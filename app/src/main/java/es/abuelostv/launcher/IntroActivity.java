@@ -118,7 +118,6 @@ public class IntroActivity extends Activity {
             startActivity(tdt != null ? tdt : new Intent(this, MainActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             finish();
-            overridePendingTransition(0, 0);
         });
     }
 
