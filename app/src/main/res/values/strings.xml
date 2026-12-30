@@ -6,5 +6,6 @@
     <string name="tile_youtube">YouTube</string>
     <string name="pick_tdt">¿Qué aplicación es la televisión?</string>
     <string name="no_tdt">No encuentro la televisión. Mantén pulsado OK sobre «Televisión» para elegirla.</string>
+    <string name="settings">Ajustes del televisor</string>
     <string name="not_installed">Esta aplicación no está instalada.</string>
 </resources>

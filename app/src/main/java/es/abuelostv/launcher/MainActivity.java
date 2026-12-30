@@ -8,6 +8,7 @@ import android.content.pm.ResolveInfo;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
@@ -46,8 +47,17 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_SETTINGS) {
+            openSettings();
+            return true;
+        }
         // Es la pantalla de inicio: «Atrás» no tiene adónde ir.
         return keyCode == KeyEvent.KEYCODE_BACK || super.onKeyDown(keyCode, event);
+    }
+
+    /** Sin el launcher de Google, el botón de ajustes del mando no hace nada: lo abrimos nosotros. */
+    private void openSettings() {
+        startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
     private View buildUi() {
@@ -61,7 +71,21 @@ public class MainActivity extends Activity {
         root.addView(header, new LinearLayout.LayoutParams(-1, -2));
 
         TextView brand = text(brandText(), 34, true);
-        header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
+        header.addView(brand);
+
+        // Engranaje discreto junto al nombre: se llega pulsando «arriba» desde las baldosas.
+        ImageView gear = new ImageView(this);
+        gear.setImageResource(R.drawable.ic_settings);
+        gear.setBackgroundResource(R.drawable.gear_bg);
+        gear.setPadding(dp(10), dp(10), dp(10), dp(10));
+        gear.setFocusable(true);
+        gear.setClickable(true);
+        gear.setContentDescription(getString(R.string.settings));
+        gear.setOnClickListener(v -> openSettings());
+        LinearLayout.LayoutParams gearLp = new LinearLayout.LayoutParams(dp(56), dp(56));
+        gearLp.leftMargin = dp(18);
+        header.addView(gear, gearLp);
+        header.addView(new View(this), new LinearLayout.LayoutParams(0, 0, 1));
 
         LinearLayout clockBox = new LinearLayout(this);
         clockBox.setOrientation(LinearLayout.VERTICAL);

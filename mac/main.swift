@@ -339,8 +339,20 @@ struct ContentView: View {
     }
 }
 
+/// Al cerrar: se para el servidor de adb, que si no sigue vivo y bloquea la app al actualizarla.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        guard let exe = Bundle.main.url(forResource: "adb", withExtension: nil) else { return }
+        ADB(exe: exe).run(["kill-server"])
+    }
+}
+
 @main
 struct AbuelosTVApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+
     var body: some Scene {
         WindowGroup("Abuelos TV") { ContentView() }
             .windowResizability(.contentSize)
