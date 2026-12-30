@@ -269,7 +269,7 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("DIRECCIÓN DE LA TELE").font(.system(size: 11, weight: .semibold)).foregroundColor(.dim)
                 field("192.168.1.50", $model.ip)
-                Text("En la tele: Ajustes › Red e Internet › pulsa en tu wifi.")
+                Text("Con depuración inalámbrica, escribe IP:puerto (en la tele: engranaje › Opciones para desarrolladores).")
                     .font(.system(size: 11)).foregroundColor(.dim)
             }
 

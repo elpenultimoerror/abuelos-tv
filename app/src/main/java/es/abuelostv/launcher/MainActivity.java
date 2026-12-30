@@ -3,6 +3,10 @@ package es.abuelostv.launcher;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Typeface;
@@ -28,11 +32,61 @@ import java.util.List;
 public class MainActivity extends Activity {
 
     private View tdtTile;
+    private ImageView netIcon;
+    private TextView netText;
+    private ConnectivityManager connectivity;
+
+    private final ConnectivityManager.NetworkCallback netCallback = new ConnectivityManager.NetworkCallback() {
+        @Override
+        public void onAvailable(Network network) {
+            runOnUiThread(MainActivity.this::refreshNetwork);
+        }
+
+        @Override
+        public void onLost(Network network) {
+            runOnUiThread(MainActivity.this::refreshNetwork);
+        }
+
+        @Override
+        public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
+            runOnUiThread(MainActivity.this::refreshNetwork);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        connectivity = getSystemService(ConnectivityManager.class);
         setContentView(buildUi());
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        refreshNetwork();
+        connectivity.registerDefaultNetworkCallback(netCallback);
+    }
+
+    @Override
+    protected void onStop() {
+        connectivity.unregisterNetworkCallback(netCallback);
+        super.onStop();
+    }
+
+    /** Icono de wifi junto a la hora; si no hay internet lo dice con palabras, para que sepan por qué no va Netflix. */
+    private void refreshNetwork() {
+        Network n = connectivity.getActiveNetwork();
+        NetworkCapabilities caps = n == null ? null : connectivity.getNetworkCapabilities(n);
+        boolean connected = caps != null;
+        boolean online = connected && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+
+        netIcon.setImageResource(connected ? R.drawable.ic_wifi : R.drawable.ic_wifi_off);
+        int color = getColor(online ? R.color.text_dim : connected ? R.color.accent : R.color.alert);
+        netIcon.setImageTintList(ColorStateList.valueOf(color));
+        netText.setTextColor(color);
+        netText.setText(connected ? R.string.net_no_internet : R.string.net_offline);
+        // Invisible (no «gone»): la línea ocupa siempre su sitio y nada se mueve.
+        netText.setVisibility(online ? View.INVISIBLE : View.VISIBLE);
     }
 
     @Override
@@ -57,7 +111,27 @@ public class MainActivity extends Activity {
 
     /** Sin el launcher de Google, el botón de ajustes del mando no hace nada: lo abrimos nosotros. */
     private void openSettings() {
-        startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        open(Settings.ACTION_SETTINGS);
+    }
+
+    private void open(String action) {
+        startActivity(new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    /** Menú del engranaje: lo que necesitas tú cuando vas a casa de tus padres. */
+    private void showMenu() {
+        CharSequence[] items = {
+                getString(R.string.menu_settings),
+                getString(R.string.menu_developer),
+                getString(R.string.menu_pick_tdt)
+        };
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setItems(items, (d, which) -> {
+                    if (which == 0) openSettings();
+                    else if (which == 1) open(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
+                    else pickTdt();
+                })
+                .show();
     }
 
     private View buildUi() {
@@ -81,7 +155,7 @@ public class MainActivity extends Activity {
         gear.setFocusable(true);
         gear.setClickable(true);
         gear.setContentDescription(getString(R.string.settings));
-        gear.setOnClickListener(v -> openSettings());
+        gear.setOnClickListener(v -> showMenu());
         LinearLayout.LayoutParams gearLp = new LinearLayout.LayoutParams(dp(56), dp(56));
         gearLp.leftMargin = dp(18);
         header.addView(gear, gearLp);
@@ -92,17 +166,31 @@ public class MainActivity extends Activity {
         clockBox.setGravity(Gravity.END);
         header.addView(clockBox);
 
+        LinearLayout timeRow = new LinearLayout(this);
+        timeRow.setGravity(Gravity.CENTER_VERTICAL);
+        clockBox.addView(timeRow);
+
+        netIcon = new ImageView(this);
+        LinearLayout.LayoutParams netLp = new LinearLayout.LayoutParams(dp(36), dp(36));
+        netLp.rightMargin = dp(16);
+        timeRow.addView(netIcon, netLp);
+
         TextClock time = new TextClock(this);
         time.setFormat24Hour("HH:mm");
         time.setFormat12Hour("HH:mm");
         style(time, 60, true, getColor(R.color.text));
-        clockBox.addView(time);
+        timeRow.addView(time);
 
         TextClock date = new TextClock(this);
         date.setFormat24Hour("EEEE, d 'de' MMMM");
         date.setFormat12Hour("EEEE, d 'de' MMMM");
         style(date, 24, false, getColor(R.color.text_dim));
         clockBox.addView(date);
+
+        netText = text("", 22, true);
+        LinearLayout.LayoutParams netTextLp = new LinearLayout.LayoutParams(-2, -2);
+        netTextLp.topMargin = dp(8);
+        clockBox.addView(netText, netTextLp);
 
         // Baldosas centradas en el espacio restante.
         LinearLayout tiles = new LinearLayout(this);

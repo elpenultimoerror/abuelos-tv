@@ -6,6 +6,8 @@
 
     <!-- Concedido por ADB (appops) para poder abrir la intro al encender la tele desde reposo -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Icono de wifi de la pantalla de inicio -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Para ver y abrir Netflix, YouTube y la app de TDT en Android 11+ -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
