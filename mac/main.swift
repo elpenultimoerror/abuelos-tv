@@ -10,23 +10,28 @@ enum TV {
     static let record = "/data/local/tmp/abuelostv-desactivadas.txt"
     /// Servicio de accesibilidad que lleva el botón Inicio a Abuelos TV.
     static let homeService = "es.abuelostv.launcher/es.abuelostv.launcher.HomeKeyService"
-    /// Versiones anteriores desactivaban la pantalla de Google; ahora se deja activa (panel, guía, voz).
-    static let keepEnabled = ["com.google.android.apps.tv.launcherx", "com.google.android.tungsten.setupwraith"]
-
-    /// Lo que les sobra. Solo se desactiva (no se borra) y solo si está instalado y activo.
-    static let unneeded = [
-        "com.google.android.apps.tv.dreamx",         // salvapantallas con fotos (descarga de red)
-        "com.google.android.tvrecommendations",
-        "com.google.android.videos",                 // app «Google TV» de películas
-        "com.google.android.play.games",
+    /// Versiones anteriores también desactivaban esto; ahora se deja activo y se reactiva al instalar.
+    /// La pantalla de Google da el panel del engranaje, la guía y la voz; las apps de streaming hacen
+    /// falta para recibir contenido desde el móvil (cast de Prime, Disney+, Spotify…).
+    static let formerlyDisabled = [
+        "com.google.android.apps.tv.launcherx",
+        "com.google.android.tungsten.setupwraith",
         "com.google.android.youtube.tvmusic",
         "com.google.android.youtube.tvkids",
-        "com.google.android.feedback",
         "com.amazon.amazonvideo.livingroom",
         "com.disney.disneyplus",
         "com.spotify.tv.android",
         "com.apple.atve.androidtv.appletv",
         "com.dazn",
+    ]
+
+    /// Lo que les sobra y trabaja en segundo plano. Solo se desactiva (no se borra) y solo si está activo.
+    static let unneeded = [
+        "com.google.android.apps.tv.dreamx",         // salvapantallas con fotos (descarga de red)
+        "com.google.android.tvrecommendations",
+        "com.google.android.videos",                 // app «Google TV» de películas
+        "com.google.android.play.games",
+        "com.google.android.feedback",
     ]
 }
 
@@ -181,9 +186,9 @@ final class Configurator: ObservableObject {
 
         let previous = adb.shell("cat \(TV.record) 2>/dev/null").out
             .split(separator: "\n").map(String.init).filter { !$0.isEmpty }
-        let restored = previous.filter { TV.keepEnabled.contains($0) }
+        let restored = previous.filter { !TV.unneeded.contains($0) }
         for pkg in restored { adb.shell("pm enable \(pkg)") }
-        if !restored.isEmpty { log("Pantalla de Google reactivada (panel del engranaje, guía y voz).", .ok) }
+        if !restored.isEmpty { log("Reactivadas \(restored.count) apps (pantalla de Google, cast de Prime y otras).", .ok) }
 
         let enabled = Set(adb.shell("pm list packages -e").out
             .split(separator: "\n").map { $0.replacingOccurrences(of: "package:", with: "")
@@ -228,7 +233,7 @@ final class Configurator: ObservableObject {
     private func doUndo(_ adb: ADB) {
         let recorded = adb.shell("cat \(TV.record) 2>/dev/null").out
             .split(separator: "\n").map(String.init).filter { !$0.isEmpty }
-        let toEnable = recorded.isEmpty ? TV.unneeded + TV.keepEnabled : recorded
+        let toEnable = recorded.isEmpty ? TV.unneeded + TV.formerlyDisabled : recorded
         for pkg in toEnable { adb.shell("pm enable \(pkg)") }
         adb.shell("rm -f \(TV.record)")
         setAccessibilityServices(adb, accessibilityServices(adb).filter { $0 != TV.homeService })

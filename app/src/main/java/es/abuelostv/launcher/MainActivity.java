@@ -94,7 +94,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (App.introPending) {
-            App.showIntro(this);
+            App.startIntro(this);
             return;
         }
         tdtTile.requestFocus();
